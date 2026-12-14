@@ -155,7 +155,7 @@ void setup() {
 
 void loop() {
 
-  if (Serial.available()) {
+  while (Serial.available()) {
     uint8_t raw_data = Serial.read();
 
     if (buffer_index == 0 && raw_data == 255) {

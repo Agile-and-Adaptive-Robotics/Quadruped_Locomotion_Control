@@ -678,9 +678,15 @@ void shake() {
   delay(1000);
   for (int i = 0; i < 10; i++) {
     digitalWrite(flaflex, HIGH);
-    delay(300);
+    // digitalWrite(flkflex, HIGH);
+    // digitalWrite(flkext, LOW);
+    digitalWrite(flaext, LOW);
+    delay(500);
     digitalWrite(flaflex, LOW);
-    delay(300);
+    // digitalWrite(flkflex, LOW);
+    // digitalWrite(flkext, HIGH);
+    digitalWrite(flaext, HIGH);
+    delay(500);
   }
   setAllMuscles(LOW, true);
 }

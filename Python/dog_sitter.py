@@ -184,6 +184,52 @@ def plot_joint_angle(time, data):
 
     print("\n", "... Joint angle plots created")
 
+def plot_joint_pressure(time, data):
+    pressure_conversion = 700 / 215  # Eyeballed conversion to kPa
+    joints = [
+        ("scapula_joint", "Scapula"),
+        ("hip_joint", "Hip"),
+        ("shoulder_joint", "Shoulder"),
+        ("knee_joint", "Knee"),
+        ("wrist_joint", "Wrist"),
+        ("ankle_joint", "Ankle"),
+    ]
+
+    # Top half (Left) and Bottom half (Right) configurations
+    sides = [
+        ("L_", [("ext_muscle", "red", "-", "L Ext"), ("flx_muscle", "green", "--", "L Flx")]),
+        ("R_", [("ext_muscle", "red", "-", "R Ext"), ("flx_muscle", "green", "--", "R Flx")]),
+    ]
+
+    fig = plt.figure(figsize=(15, 24), constrained_layout=True)
+    subfigs = fig.subfigures(3, 2, wspace=0.05, hspace=0.08)
+
+    for subfig, (joint_base, title) in zip(subfigs.flat, joints):
+        subfig.suptitle(title, fontsize=20, fontweight="bold")
+        # Split each joint panel into 2 rows (top = Left, bottom = Right) sharing x and y scales
+        axs = subfig.subplots(2, 1, sharex=True, sharey=True)
+
+        for ax, (side_prefix, muscles) in zip(axs, sides):
+            for action, color, linestyle, label in muscles:
+                key = f"{side_prefix}{joint_base}_{action}"
+                if key in data:
+                    pressure_kpa = np.array(data[key]) * pressure_conversion
+                    ax.plot(
+                        time[::20],
+                        pressure_kpa,
+                        label=label,
+                        color=color,
+                        linestyle=linestyle,
+                    )
+
+            ax.set_ylabel("Pressure (kPa)", fontsize=12)
+            ax.legend(loc="upper right", fontsize=12, ncol=2)
+        
+    plt.savefig('python/fig_plots/plot_joint_pressures.png')
+
+
+    print("\n", "... Joint pressure plots created")
+
 
 def plot_spk(time, data):
     """
@@ -802,7 +848,11 @@ def muscle_data(
 
     # Update joint angles
     for joint in joint_ang.keys():
-        joint_ang[joint][comm_index] = (int(potentiometer_data[joint][comm_index]) - int(potentiometer_data[joint][0])) * angle_conversion
+        # joint_ang[joint][comm_index] = (int(potentiometer_data[joint][comm_index]) - int(potentiometer_data[joint][0])) * angle_conversion
+        delta = int(potentiometer_data[joint][comm_index]) - int(potentiometer_data[joint][0])
+        if 'L_' in joint:
+            delta = -delta
+        joint_ang[joint][comm_index] = delta * angle_conversion
 
     # Update muscle lengths
     for muscle in muscle_len.keys():
@@ -1380,12 +1430,13 @@ def run_sims(dt,
                 # Get sensory data from Muscle Mutt.
                 sense_port.write(bytearray([255]))
                 for joint in potentiometer_data.keys():
-                    if 'L_' in joint:
-                        # print(np.frombuffer(sense_port.read(1), dtype=np.uint8), joint)
-                        potentiometer_data[joint][comm_index] = - np.frombuffer(sense_port.read(1), dtype=np.uint8)
-                    elif 'R_' in joint:
-                        # print(np.frombuffer(sense_port.read(1), dtype=np.uint8), joint)
-                        potentiometer_data[joint][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
+                    # if 'L_' in joint:
+                    #     # print(np.frombuffer(sense_port.read(1), dtype=np.uint8), joint)
+                    #     potentiometer_data[joint][comm_index] = - np.frombuffer(sense_port.read(1), dtype=np.uint8)
+                    # elif 'R_' in joint:
+                    #     # print(np.frombuffer(sense_port.read(1), dtype=np.uint8), joint)
+                        # potentiometer_data[joint][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
+                    potentiometer_data[joint][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
                 for muscle in pressure_sensor_data.keys():
                     pressure_sensor_data[muscle][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
 
@@ -1487,10 +1538,13 @@ def run_sims(dt,
     np.save(f'Python/{data}/muscle_len.npy', muscle_len)
     np.save(f'Python/{data}/muscle_vel.npy', muscle_vel)
     np.save(f'Python/{data}/muscle_ten.npy', muscle_ten)
+    np.save(f'Python/{data}/muscle_press.npy', pressure_sensor_data)
+
 
     plot_sns(t, nonspk_data.T)
     plot_spk(t, spk_data.T)
     plot_joint_angle(t, joint_ang)
+    plot_joint_pressure(t, pressure_sensor_data)
 
     if muscle_mutt:
         plot_legs_master_summary(np.arange(comm_index)*comm_dt*1000, joint_ang, muscle_len, muscle_vel, muscle_ten)
@@ -1547,16 +1601,16 @@ def main():
 
     fore_limbs = True
     hop_step = False     
-    lateral_step = True
+    lateral_step = False
 
     # Conditions to make sure lateral step works.  
-    if lateral_step:
+    if lateral_step: 
         fore_limbs = True
     if lateral_step & hop_step:
         print("Error: Choose hopstep OR lateral step.")
 
     spike_port_name = "COM5" # port to send spikes to the Teensy
-    sense_port_name = "COM6" # port from Teensy which obtains sense data
+    sense_port_name = "COM4" # port from Teensy which obtains sense data
 
     xml_path      = 'python/quadruped_model.xml' # location to quadruped robot mujoco model
     data_location = 'data'                       # location to save data
@@ -1578,7 +1632,7 @@ def main():
     }
 
     # simulation timestep parameters !
-    end_time  = 10    # simulation end seconds
+    end_time  = 15    # simulation end seconds
     dt        = 1/1000     # simulation step size (1 ms is pretty large)
     
     comm_freq = 50 # on the Windows, 50Hz communication frequency is ther max, real-time frequency. 
