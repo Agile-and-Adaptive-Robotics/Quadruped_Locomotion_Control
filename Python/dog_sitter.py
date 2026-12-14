@@ -119,14 +119,14 @@ def plot_sns(time, data):
         plt.subplot(6, 2, 2*i + 1)
         plt.plot(time, data[left_hind_indices[2*i]], label='ext_muscle', color='red')
         plt.plot(time, data[left_hind_indices[2*i+1]], label='flx_muscle', color='green')
-        plt.title(f'Right {titles_hind[i]}')
+        plt.title(f'Left {titles_hind[i]}')
         plt.legend()
 
         # Right side plots
         plt.subplot(6, 2, 2*i + 2)
         plt.plot(time, data[right_hind_indices[2*i]], label='ext_muscle', color='red')
         plt.plot(time, data[right_hind_indices[2*i+1]], label='flx_muscle', color='green')
-        plt.title(f'Left {titles_hind[i]}')
+        plt.title(f'Right {titles_hind[i]}')
         plt.legend()
 
     plt.tight_layout()
@@ -155,12 +155,91 @@ def plot_sns(time, data):
     # plt.plot(time, data[])
     print("\n", "... SNS plots created")
 
+def plot_joint_angle(time, data):
+
+    titles_hind = ["L_hip_joint", "R_hip_joint", "L_knee_joint", "R_knee_joint", "L_ankle_joint", "R_ankle_joint"]
+    titles_fore = ["L_scapula_joint", "R_scapula_joint", "L_shoulder_joint", "R_shoulder_joint", "L_wrist_joint", "R_wrist_joint"]
+
+    plot_titles = ["Scapula", "Hip", "Shoulder", "Knee", "Wrist", "Ankle"]
+    
+    plt.figure(figsize=(15, 20))
+    for i in range(int(len(titles_fore)/2)):
+        #front legs
+        plt.subplot(3, 2, 2*i + 1)
+        plt.plot(time[::20], data[titles_fore[2*i]]*360/np.pi, label=titles_fore[2*i], color='red')
+        plt.plot(time[::20], data[titles_fore[2*i+1]]*360/np.pi, label=titles_fore[2*i+1], color='green')
+        plt.title(f'{plot_titles[2*i]}', fontsize = 20)
+        plt.legend(fontsize = 20)
+    
+        # back legs
+        plt.subplot(3, 2, 2*i + 2)
+        plt.plot(time[::20], data[titles_hind[2*i]]*360/np.pi, label=titles_hind[2*i], color='red')
+        plt.plot(time[::20], data[titles_hind[2*i+1]]*360/np.pi, label=titles_hind[2*i+1], color='green')
+        plt.title(f'{plot_titles[2*i+1]}', fontsize = 20)
+        plt.legend(fontsize = 20)
+        
+    plt.tight_layout()
+    plt.savefig('python/fig_plots/plot_joint_angles.png')
+
+
+    print("\n", "... Joint angle plots created")
+
+def plot_joint_pressure(time, data):
+    pressure_conversion = 700 / 215  # Eyeballed conversion to kPa
+    joints = [
+        ("scapula_joint", "Scapula"),
+        ("hip_joint", "Hip"),
+        ("shoulder_joint", "Shoulder"),
+        ("knee_joint", "Knee"),
+        ("wrist_joint", "Wrist"),
+        ("ankle_joint", "Ankle"),
+    ]
+
+    # Top half (Left) and Bottom half (Right) configurations
+    sides = [
+        ("L_", [("ext_muscle", "red", "-", "L Ext"), ("flx_muscle", "green", "--", "L Flx")]),
+        ("R_", [("ext_muscle", "red", "-", "R Ext"), ("flx_muscle", "green", "--", "R Flx")]),
+    ]
+
+    fig = plt.figure(figsize=(15, 24), constrained_layout=True)
+    subfigs = fig.subfigures(3, 2, wspace=0.05, hspace=0.08)
+
+    for subfig, (joint_base, title) in zip(subfigs.flat, joints):
+        subfig.suptitle(title, fontsize=20, fontweight="bold")
+        # Split each joint panel into 2 rows (top = Left, bottom = Right) sharing x and y scales
+        axs = subfig.subplots(2, 1, sharex=True, sharey=True)
+
+        for ax, (side_prefix, muscles) in zip(axs, sides):
+            for action, color, linestyle, label in muscles:
+                key = f"{side_prefix}{joint_base}_{action}"
+                if key in data:
+                    pressure_kpa = np.array(data[key]) * pressure_conversion
+                    ax.plot(
+                        time[::20],
+                        pressure_kpa,
+                        label=label,
+                        color=color,
+                        linestyle=linestyle,
+                    )
+
+            ax.set_ylabel("Pressure (kPa)", fontsize=12)
+            ax.legend(loc="upper right", fontsize=12, ncol=2)
+        
+    plt.savefig('python/fig_plots/plot_joint_pressures.png')
+
+
+    print("\n", "... Joint pressure plots created")
+
+
 def plot_spk(time, data):
     """
     Plots a series of subplots for left and right side muscle activities using given time and data arrays.
     Plot left/right muscle activities for all limbs (spiking output).
     6x2 grid: each row = muscle group, columns = extensor/flexor.
 
+                       Right Side
+                       0 - hip mn ext
+                       1 - hip mn flx
                        2 - knee mn ext
                        3 - knee mn flx
                        4 - ankle mn ext
@@ -769,7 +848,11 @@ def muscle_data(
 
     # Update joint angles
     for joint in joint_ang.keys():
-        joint_ang[joint][comm_index] = (int(potentiometer_data[joint][comm_index]) - int(potentiometer_data[joint][0])) * angle_conversion
+        # joint_ang[joint][comm_index] = (int(potentiometer_data[joint][comm_index]) - int(potentiometer_data[joint][0])) * angle_conversion
+        delta = int(potentiometer_data[joint][comm_index]) - int(potentiometer_data[joint][0])
+        if 'L_' in joint:
+            delta = -delta
+        joint_ang[joint][comm_index] = delta * angle_conversion
 
     # Update muscle lengths
     for muscle in muscle_len.keys():
@@ -848,8 +931,12 @@ def run_sims(dt,
              num_comms,
              xml_path, 
              neuron_params,
+
              muscle_mutt=False,
              fore_limbs=False,
+             hop_step=False, 
+             lateral_step=False,
+
              spike_port_name='name_goes_here',
              sense_port_name='name_goes_here',
              data_location=False):
@@ -916,7 +1003,7 @@ def run_sims(dt,
     ##################
     '''
  
-    sns_model = build_net(neuron_params=neuron_params, dt=sns_dt, fore_limbs=fore_limbs)
+    sns_model = build_net(neuron_params=neuron_params, dt=sns_dt, fore_limbs=fore_limbs, hop_step=hop_step, lateral_step=lateral_step)
     
     print("... SNS Model Loaded")
     print("\n")
@@ -1166,7 +1253,7 @@ def run_sims(dt,
             
             # json files do not support numpy arrays, so we need to convert them to lists and unconvert them later.
             # This function is a little bit of ChatGPT magic
-            # it looks like it is a nested function which recursively dives into the dictionary structure and turns any arrays into lists, while leaving the dictionary structure intact
+            # it looks like it is a nested function which recursively div  es into the dictionary structure and turns any arrays into lists, while leaving the dictionary structure intact
             def to_json_safe(obj):
                 """Recursively convert numpy arrays inside dicts/lists to lists."""
                 if isinstance(obj, np.ndarray):
@@ -1206,6 +1293,10 @@ def run_sims(dt,
         pressure_sensor_data_0 = lists_to_ndarrays(pressure_sensor_load)
 
         for joint in potentiometer_data.keys():
+            # print(potentiometer_data_0)
+            # print(type(potentiometer_data_0[joint]))
+            # print(np.shape(potentiometer_data_0[joint]))
+            # print(potentiometer_data_0[joint], joint)
             potentiometer_data[joint][0] = potentiometer_data_0[joint]
         for muscle in pressure_sensor_data.keys():
             pressure_sensor_data[muscle][0] = pressure_sensor_data_0[muscle]
@@ -1339,10 +1430,13 @@ def run_sims(dt,
                 # Get sensory data from Muscle Mutt.
                 sense_port.write(bytearray([255]))
                 for joint in potentiometer_data.keys():
-                    if 'L_' in joint:
-                        potentiometer_data[joint][comm_index] = - np.frombuffer(sense_port.read(1), dtype=np.uint8)
-                    elif 'R_' in joint:
-                        potentiometer_data[joint][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
+                    # if 'L_' in joint:
+                    #     # print(np.frombuffer(sense_port.read(1), dtype=np.uint8), joint)
+                    #     potentiometer_data[joint][comm_index] = - np.frombuffer(sense_port.read(1), dtype=np.uint8)
+                    # elif 'R_' in joint:
+                    #     # print(np.frombuffer(sense_port.read(1), dtype=np.uint8), joint)
+                        # potentiometer_data[joint][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
+                    potentiometer_data[joint][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
                 for muscle in pressure_sensor_data.keys():
                     pressure_sensor_data[muscle][comm_index] = np.frombuffer(sense_port.read(1), dtype=np.uint8)
 
@@ -1444,9 +1538,13 @@ def run_sims(dt,
     np.save(f'Python/{data}/muscle_len.npy', muscle_len)
     np.save(f'Python/{data}/muscle_vel.npy', muscle_vel)
     np.save(f'Python/{data}/muscle_ten.npy', muscle_ten)
+    np.save(f'Python/{data}/muscle_press.npy', pressure_sensor_data)
+
 
     plot_sns(t, nonspk_data.T)
     plot_spk(t, spk_data.T)
+    plot_joint_angle(t, joint_ang)
+    plot_joint_pressure(t, pressure_sensor_data)
 
     if muscle_mutt:
         plot_legs_master_summary(np.arange(comm_index)*comm_dt*1000, joint_ang, muscle_len, muscle_vel, muscle_ten)
@@ -1500,10 +1598,19 @@ def main():
 
     muscle_mutt = True  # If True : configured for communication to Muscle Mutt robot
                          # If False: configured for communication to MuJoCo Model
-    fore_limbs = False
+
+    fore_limbs = True
+    hop_step = False     
+    lateral_step = False
+
+    # Conditions to make sure lateral step works.  
+    if lateral_step: 
+        fore_limbs = True
+    if lateral_step & hop_step:
+        print("Error: Choose hopstep OR lateral step.")
 
     spike_port_name = "COM5" # port to send spikes to the Teensy
-    sense_port_name = "COM6" # port from Teensy which obtains sense data
+    sense_port_name = "COM4" # port from Teensy which obtains sense data
 
     xml_path      = 'python/quadruped_model.xml' # location to quadruped robot mujoco model
     data_location = 'data'                       # location to save data
@@ -1520,12 +1627,12 @@ def main():
         "Em":         -40,
         "Eh":         -60,
         "tauHmax":    500,
-        "Gna":        1.5,
-        "cpg_gsyn":   1.49167,
+        "Gna":        1.3,
+        "cpg_gsyn":   1.49167, #Synaptic Conductance
     }
 
     # simulation timestep parameters !
-    end_time  = 50    # simulation end seconds
+    end_time  = 15    # simulation end seconds
     dt        = 1/1000     # simulation step size (1 ms is pretty large)
     
     comm_freq = 50 # on the Windows, 50Hz communication frequency is ther max, real-time frequency. 
@@ -1541,10 +1648,14 @@ def main():
 
                     muscle_mutt=muscle_mutt,
                     fore_limbs=fore_limbs,
+                    hop_step=hop_step, 
+                    lateral_step=lateral_step,
+
                     spike_port_name=spike_port_name,
                     sense_port_name=sense_port_name,
                     data_location=data_location)
     return cost
+
 
 
 if __name__ == '__main__':
@@ -1554,4 +1665,4 @@ if __name__ == '__main__':
     print("\n", "... Simulation and Storage Complete")
     print("\n")
     # print(muscle_indeces)
-    # plt.show()
+    # pplt.show()

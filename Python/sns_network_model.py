@@ -100,7 +100,7 @@ def build_limbs(neuron_params):
     Eh =         neuron_params["Eh"]
     tauHmax =    neuron_params["tauHmax"]
     Gna =        neuron_params["Gna"]
-    cpg_gsyn =   neuron_params["cpg_gsyn"]
+    cpg_gsyn =   neuron_params["cpg_gsyn"] #Synaptic Conductance
 
     delEna = Ena
     delEm = Em
@@ -190,8 +190,8 @@ def build_limbs(neuron_params):
     motor_circuit = MotorCircuit()
 
     net.add_network(motor_circuit, suffix='_Hip') 
-    IaIN2MNflx = NonSpikingSynapse(max_conductance=1, reversal_potential=0, e_hi=-40, e_lo=-60)
-    IaIN2MNext = NonSpikingSynapse(max_conductance=1, reversal_potential=0, e_hi=-40, e_lo=-60)
+    IaIN2MNflx = NonSpikingSynapse(max_conductance=0.1, reversal_potential=0, e_hi=-40, e_lo=-60)
+    IaIN2MNext = NonSpikingSynapse(max_conductance=0.1, reversal_potential=0, e_hi=-40, e_lo=-60)
     net.add_neuron(interneuron, name='II_IN_ext_Hip', color='lightcoral') 
     net.add_neuron(interneuron, name='II_IN_flx_Hip', color='mediumseagreen') 
     net.add_input('II_IN_ext_Hip')
@@ -252,6 +252,8 @@ def build_limbs(neuron_params):
     HipII_flx2KA_PF_IN_ext = NonSpikingSynapse(max_conductance=0.2, reversal_potential=-70, e_hi=-35, e_lo=-55)
     HipII_ext2KA_PF_IN_flx = NonSpikingSynapse(max_conductance=0.8, reversal_potential=-70, e_hi=-40, e_lo=-50)
     AnkleIb_ext2KA_PF_IN_ext = NonSpikingSynapse(max_conductance=0.1, reversal_potential=-70, e_hi=-45, e_lo=-60)
+    AnkleIb_ext2RG_IN_ext = NonSpikingSynapse(max_conductance=0.01, reversal_potential=-30, e_hi=-55, e_lo=-80) ##excite
+    HipIa_flx2RG_IN_ext = NonSpikingSynapse(max_conductance=0, reversal_potential=-60, e_hi=-45, e_lo=-60) ##inhibit
 
     net.add_connection(HipII_flx2RG_IN_ext, 'II_IN_flx_Hip','RG_IN_ext')
     net.add_connection(HipII_ext2RG_IN_flx, 'II_IN_ext_Hip','RG_IN_flx')
@@ -260,6 +262,8 @@ def build_limbs(neuron_params):
     net.add_connection(HipII_flx2KA_PF_IN_ext, 'II_IN_flx_Hip', 'KA_PF_IN_ext')
     net.add_connection(HipII_ext2KA_PF_IN_flx, 'II_IN_ext_Hip', 'KA_PF_IN_flx')
     net.add_connection(AnkleIb_ext2KA_PF_IN_ext, 'IbIN_ext_Ankle', 'KA_PF_IN_ext')
+    net.add_connection(AnkleIb_ext2RG_IN_ext, 'IbIN_ext_Ankle', 'RG_IN_ext')
+    net.add_connection(HipIa_flx2RG_IN_ext, 'IaIN_flx_Hip', 'RG_IN_ext')
 
     net.add_output('RG_HC_ext')
     net.add_output('RG_HC_flx')
@@ -269,7 +273,7 @@ def build_limbs(neuron_params):
     net.add_output('KA_PF_HC_ext')
     net.add_output('KA_PF_HC_flx')
 
-    render(net, view=False, save=True, filename='python/fig_networks/jack_motor', img_format='png')
+    render(net, view=False, save=True, filename='python/fig_networks/leo_motor', img_format='png')
 
     return net
 
@@ -356,7 +360,7 @@ def spike_net(dt = 0.01, fore_limbs = False):
 
     return spike_network
 
-def build_net(neuron_params, dt, fore_limbs):
+def build_net(neuron_params, dt, fore_limbs, hop_step, lateral_step):
 
     # Create the space for the entire network to live
     whole_net = Network('all_legs')
@@ -398,126 +402,311 @@ def build_net(neuron_params, dt, fore_limbs):
             inh_6_0:           Post-V0d synapse     # Inversely proportional to the period
             exc_0_1_ext:       Post-V3e synapse     # Proportional to the period
     """
+    if hop_step:
+        #############################
+        ############# HIND LIMBS ####################
+        #############################################
+        whole_net.add_neuron(base_neuron, 'V0d_hi_L')
+        whole_net.add_neuron(base_neuron, 'V3f_hi_L')
+        whole_net.add_neuron(base_neuron, 'V3e_hi_L')
 
-    #############################################
-    ############# HIND LIMBS ####################
-    #############################################
-    whole_net.add_neuron(base_neuron, 'V0d_hi_L')
-    whole_net.add_neuron(base_neuron, 'V3f_hi_L')
-    whole_net.add_neuron(base_neuron, 'V3e_hi_L')
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_hi_L')
+        whole_net.add_connection(inh_6_0, 'V0d_hi_L', 'RG_HC_ext_hi_R')
 
-    whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_hi_L')
-    whole_net.add_connection(inh_6_0, 'V0d_hi_L', 'RG_HC_flx_hi_R')
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_hi_L')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_hi_L', 'RG_HC_ext_hi_R')
 
-    whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_hi_L')
-    whole_net.add_connection(exc_0_1_flx, 'V3f_hi_L', 'RG_HC_flx_hi_R')
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_hi_L')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_hi_L', 'RG_HC_flx_hi_R')
 
-    whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_hi_L')
-    whole_net.add_connection(exc_0_1_ext, 'V3e_hi_L', 'RG_HC_ext_hi_R')
+        whole_net.add_neuron(base_neuron, 'V0d_hi_R')
+        whole_net.add_neuron(base_neuron, 'V3f_hi_R')
+        whole_net.add_neuron(base_neuron, 'V3e_hi_R')
 
-    whole_net.add_neuron(base_neuron, 'V0d_hi_R')
-    whole_net.add_neuron(base_neuron, 'V3f_hi_R')
-    whole_net.add_neuron(base_neuron, 'V3e_hi_R')
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_hi_R')
+        whole_net.add_connection(inh_6_0, 'V0d_hi_R', 'RG_HC_ext_hi_L')
 
-    whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_hi_R')
-    whole_net.add_connection(inh_6_0, 'V0d_hi_R', 'RG_HC_flx_hi_L')
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3f_hi_R')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_hi_R', 'RG_HC_ext_hi_L')
 
-    whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3f_hi_R')
-    whole_net.add_connection(exc_0_1_flx, 'V3f_hi_R', 'RG_HC_flx_hi_L')
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_hi_R')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_hi_R', 'RG_HC_flx_hi_L')
 
-    whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_hi_R')
-    whole_net.add_connection(exc_0_1_ext, 'V3e_hi_R', 'RG_HC_ext_hi_L')
-
-
-    #############################################
-    ############# FORE LIMBS ####################
-    #############################################
-    whole_net.add_neuron(base_neuron, 'V0d_fo_L')
-    whole_net.add_neuron(base_neuron, 'V3f_fo_L')
-    whole_net.add_neuron(base_neuron, 'V3e_fo_L')
-
-    whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_fo_L')
-    whole_net.add_connection(inh_6_0, 'V0d_fo_L', 'RG_HC_flx_fo_R')
-
-    whole_net.add_connection(exc_1_0, 'RG_HC_flx_fo_L', 'V3f_fo_L')
-    whole_net.add_connection(exc_0_1_flx, 'V3f_fo_L', 'RG_HC_flx_fo_R')
-
-    whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_fo_L')
-    whole_net.add_connection(exc_0_1_ext, 'V3e_fo_L', 'RG_HC_ext_fo_R')
-
-    whole_net.add_neuron(base_neuron, 'V0d_fo_R')
-    whole_net.add_neuron(base_neuron, 'V3f_fo_R')
-    whole_net.add_neuron(base_neuron, 'V3e_fo_R')
-
-    whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_fo_R')
-    whole_net.add_connection(inh_6_0, 'V0d_fo_R', 'RG_HC_flx_fo_L')
-
-    whole_net.add_connection(exc_1_0, 'RG_HC_flx_fo_R', 'V3f_fo_R')
-    whole_net.add_connection(exc_0_1_flx, 'V3f_fo_R', 'RG_HC_flx_fo_L')
-
-    whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_fo_R')
-    whole_net.add_connection(exc_0_1_ext, 'V3e_fo_R', 'RG_HC_ext_fo_L')
-
-    if fore_limbs: # Connect the fore and hind limbs if forelimbs are being used.
 
         #############################################
-        ############# LEFT LIMBS ####################
+        ############# FORE LIMBS ####################
         #############################################
-        whole_net.add_neuron(base_neuron, 'V0d_L_hi2fo')
-        whole_net.add_neuron(base_neuron, 'V3f_L_hi2fo')
-        whole_net.add_neuron(base_neuron, 'V3e_L_hi2fo')
+        whole_net.add_neuron(base_neuron, 'V0d_fo_L')
+        whole_net.add_neuron(base_neuron, 'V3f_fo_L')
+        whole_net.add_neuron(base_neuron, 'V3e_fo_L')
 
-        whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_L_hi2fo')
-        whole_net.add_connection(inh_6_0, 'V0d_L_hi2fo', 'RG_HC_flx_fo_L')
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_fo_L')
+        whole_net.add_connection(inh_6_0, 'V0d_fo_L', 'RG_HC_ext_fo_R')
 
-        whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_L_hi2fo')
-        whole_net.add_connection(exc_0_1_flx, 'V3f_L_hi2fo', 'RG_HC_flx_fo_L')
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_fo_L', 'V3f_fo_L')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_fo_L', 'RG_HC_ext_fo_R')
 
-        whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_L_hi2fo')
-        whole_net.add_connection(exc_0_1_ext, 'V3e_L_hi2fo', 'RG_HC_ext_fo_L')
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_fo_L')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_fo_L', 'RG_HC_flx_fo_R')
+
+        whole_net.add_neuron(base_neuron, 'V0d_fo_R')
+        whole_net.add_neuron(base_neuron, 'V3f_fo_R')
+        whole_net.add_neuron(base_neuron, 'V3e_fo_R')
+
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_fo_R')
+        whole_net.add_connection(inh_6_0, 'V0d_fo_R', 'RG_HC_ext_fo_L')
+
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_fo_R', 'V3f_fo_R')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_fo_R', 'RG_HC_ext_fo_L')
+
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_fo_R')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_fo_R', 'RG_HC_flx_fo_L')
+
+        if fore_limbs: # Connect the fore and hind limbs if forelimbs are being used.
+
+            #############################################
+            ############# LEFT LIMBS ####################
+            #############################################
+            whole_net.add_neuron(base_neuron, 'V0d_L_hi2fo')
+            whole_net.add_neuron(base_neuron, 'V3f_L_hi2fo')
+            whole_net.add_neuron(base_neuron, 'V3e_L_hi2fo')
+
+            whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_L_hi2fo')
+            whole_net.add_connection(inh_6_0, 'V0d_L_hi2fo', 'RG_HC_flx_fo_R')
+
+            whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_L_hi2fo')
+            whole_net.add_connection(exc_0_1_flx, 'V3f_L_hi2fo', 'RG_HC_flx_fo_R')
+
+            whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_L_hi2fo')
+            whole_net.add_connection(exc_0_1_ext, 'V3e_L_hi2fo', 'RG_HC_ext_fo_R')
+            
+            whole_net.add_neuron(base_neuron, 'V0d_L_fo2hi') 
+            whole_net.add_neuron(base_neuron, 'V3f_L_fo2hi')
+            whole_net.add_neuron(base_neuron, 'V3e_L_fo2hi')
+            
+            whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_L_fo2hi')
+            whole_net.add_connection(inh_6_0, 'V0d_L_fo2hi', 'RG_HC_flx_hi_R')
+
+            whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_L', 'V3f_L_fo2hi')
+            whole_net.add_connection(exc_0_1_flx, 'V3f_L_fo2hi', 'RG_HC_flx_hi_R')
+
+            whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_L_fo2hi')
+            whole_net.add_connection(exc_0_1_ext, 'V3e_L_fo2hi', 'RG_HC_ext_hi_R')
+
+
+            #############################################
+            ############# RIGHT LIMBS ###################
+            #############################################
+            whole_net.add_neuron(base_neuron, 'V0d_R_hi2fo')
+            whole_net.add_neuron(base_neuron, 'V3f_R_hi2fo')
+            whole_net.add_neuron(base_neuron, 'V3e_R_hi2fo')
+
+            whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_R_hi2fo')
+            whole_net.add_connection(inh_6_0, 'V0d_R_hi2fo', 'RG_HC_flx_fo_L')
+
+            whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3e_R_hi2fo')
+            whole_net.add_connection(exc_0_1_flx, 'V3f_R_hi2fo', 'RG_HC_flx_fo_L')
+
+            whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_R_hi2fo')
+            whole_net.add_connection(exc_0_1_ext, 'V3e_R_hi2fo', 'RG_HC_ext_fo_L')
+
+            whole_net.add_neuron(base_neuron, 'V0d_R_fo2hi')
+            whole_net.add_neuron(base_neuron, 'V3f_R_fo2hi')
+            whole_net.add_neuron(base_neuron, 'V3e_R_fo2hi')
+
+            whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_R_fo2hi')
+            whole_net.add_connection(inh_6_0, 'V0d_R_fo2hi', 'RG_HC_flx_hi_L')
+
+            whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_R', 'V3f_R_fo2hi')
+            whole_net.add_connection(exc_0_1_flx, 'V3f_R_fo2hi', 'RG_HC_flx_hi_L')
+
+            whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_R_fo2hi')
+            whole_net.add_connection(exc_0_1_ext, 'V3e_R_fo2hi', 'RG_HC_ext_hi_L')
+
+    if not hop_step:
+        #############################################
+        ############# HIND LIMBS ####################
+        #############################################
+        whole_net.add_neuron(base_neuron, 'V0d_hi_L')
+        whole_net.add_neuron(base_neuron, 'V3f_hi_L')
+        whole_net.add_neuron(base_neuron, 'V3e_hi_L')
+
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_hi_L')
+        whole_net.add_connection(inh_6_0, 'V0d_hi_L', 'RG_HC_flx_hi_R')
+
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_hi_L')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_hi_L', 'RG_HC_flx_hi_R')
+
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_hi_L')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_hi_L', 'RG_HC_ext_hi_R')
+
+        whole_net.add_neuron(base_neuron, 'V0d_hi_R')
+        whole_net.add_neuron(base_neuron, 'V3f_hi_R')
+        whole_net.add_neuron(base_neuron, 'V3e_hi_R')
+
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_hi_R')
+        whole_net.add_connection(inh_6_0, 'V0d_hi_R', 'RG_HC_flx_hi_L')
+
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3f_hi_R')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_hi_R', 'RG_HC_flx_hi_L')
+
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_hi_R')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_hi_R', 'RG_HC_ext_hi_L')
+
+
+        #############################################
+        ############# FORE LIMBS ####################
+        #############################################
+        whole_net.add_neuron(base_neuron, 'V0d_fo_L')
+        whole_net.add_neuron(base_neuron, 'V3f_fo_L')
+        whole_net.add_neuron(base_neuron, 'V3e_fo_L')
+
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_fo_L')
+        whole_net.add_connection(inh_6_0, 'V0d_fo_L', 'RG_HC_flx_fo_R')
+
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_fo_L', 'V3f_fo_L')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_fo_L', 'RG_HC_flx_fo_R')
+
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_fo_L')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_fo_L', 'RG_HC_ext_fo_R')
+
+        whole_net.add_neuron(base_neuron, 'V0d_fo_R')
+        whole_net.add_neuron(base_neuron, 'V3f_fo_R')
+        whole_net.add_neuron(base_neuron, 'V3e_fo_R')
+
+        whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_fo_R')
+        whole_net.add_connection(inh_6_0, 'V0d_fo_R', 'RG_HC_flx_fo_L')
+
+        whole_net.add_connection(exc_1_0, 'RG_HC_flx_fo_R', 'V3f_fo_R')
+        whole_net.add_connection(exc_0_1_flx, 'V3f_fo_R', 'RG_HC_flx_fo_L')
+
+        whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_fo_R')
+        whole_net.add_connection(exc_0_1_ext, 'V3e_fo_R', 'RG_HC_ext_fo_L')
+
+        if fore_limbs: # Connect the fore and hind limbs if forelimbs are being used.
+
+            if lateral_step:
+
+                #############################################
+                ############# LEFT LIMBS ####################
+                #############################################
+                whole_net.add_neuron(base_neuron, 'V0d_L_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3f_L_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3e_L_hi2fo')
+
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_L_hi2fo')
+                whole_net.add_connection(inh_6_0, 'V0d_L_hi2fo', 'RG_HC_flx_fo_R')
+
+                whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_L_hi2fo')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_L_hi2fo', 'RG_HC_flx_fo_R')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_L_hi2fo')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_L_hi2fo', 'RG_HC_ext_fo_R')
+                
+                whole_net.add_neuron(base_neuron, 'V0d_L_fo2hi') 
+                whole_net.add_neuron(base_neuron, 'V3f_L_fo2hi')
+                whole_net.add_neuron(base_neuron, 'V3e_L_fo2hi')
+                
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_L_fo2hi')
+                whole_net.add_connection(inh_6_0, 'V0d_L_fo2hi', 'RG_HC_flx_hi_R')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_L', 'V3f_L_fo2hi')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_L_fo2hi', 'RG_HC_flx_hi_R')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_L_fo2hi')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_L_fo2hi', 'RG_HC_ext_hi_R')
+
+
+                #############################################
+                ############# RIGHT LIMBS ###################
+                #############################################
+                whole_net.add_neuron(base_neuron, 'V0d_R_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3f_R_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3e_R_hi2fo')
+
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_R_hi2fo')
+                whole_net.add_connection(inh_6_0, 'V0d_R_hi2fo', 'RG_HC_flx_fo_L')
+
+                whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3e_R_hi2fo')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_R_hi2fo', 'RG_HC_flx_fo_L')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_R_hi2fo')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_R_hi2fo', 'RG_HC_ext_fo_L')
+
+                whole_net.add_neuron(base_neuron, 'V0d_R_fo2hi')
+                whole_net.add_neuron(base_neuron, 'V3f_R_fo2hi')
+                whole_net.add_neuron(base_neuron, 'V3e_R_fo2hi')
+
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_R_fo2hi')
+                whole_net.add_connection(inh_6_0, 'V0d_R_fo2hi', 'RG_HC_flx_hi_L')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_R', 'V3f_R_fo2hi')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_R_fo2hi', 'RG_HC_flx_hi_L')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_R_fo2hi')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_R_fo2hi', 'RG_HC_ext_hi_L')
+
+            else:
+
+                #############################################
+                ############# LEFT LIMBS ####################
+                #############################################
+                whole_net.add_neuron(base_neuron, 'V0d_L_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3f_L_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3e_L_hi2fo')
+
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_L', 'V0d_L_hi2fo')
+                whole_net.add_connection(inh_6_0, 'V0d_L_hi2fo', 'RG_HC_flx_fo_L')
+
+                whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_L', 'V3f_L_hi2fo')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_L_hi2fo', 'RG_HC_flx_fo_L')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_L', 'V3e_L_hi2fo')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_L_hi2fo', 'RG_HC_ext_fo_L')
+                
+                whole_net.add_neuron(base_neuron, 'V0d_L_fo2hi') 
+                whole_net.add_neuron(base_neuron, 'V3f_L_fo2hi')
+                whole_net.add_neuron(base_neuron, 'V3e_L_fo2hi')
+                
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_L_fo2hi')
+                whole_net.add_connection(inh_6_0, 'V0d_L_fo2hi', 'RG_HC_flx_hi_L')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_L', 'V3f_L_fo2hi')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_L_fo2hi', 'RG_HC_flx_hi_L')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_L_fo2hi')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_L_fo2hi', 'RG_HC_ext_hi_L')
+
+
+                #############################################
+                ############# RIGHT LIMBS ###################
+                #############################################
+                whole_net.add_neuron(base_neuron, 'V0d_R_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3f_R_hi2fo')
+                whole_net.add_neuron(base_neuron, 'V3e_R_hi2fo')
+
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_R_hi2fo')
+                whole_net.add_connection(inh_6_0, 'V0d_R_hi2fo', 'RG_HC_flx_fo_R')
+
+                whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3e_R_hi2fo')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_R_hi2fo', 'RG_HC_flx_fo_R')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_R_hi2fo')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_R_hi2fo', 'RG_HC_ext_fo_R')
+
+                whole_net.add_neuron(base_neuron, 'V0d_R_fo2hi')
+                whole_net.add_neuron(base_neuron, 'V3f_R_fo2hi')
+                whole_net.add_neuron(base_neuron, 'V3e_R_fo2hi')
+
+                whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_R_fo2hi')
+                whole_net.add_connection(inh_6_0, 'V0d_R_fo2hi', 'RG_HC_flx_hi_R')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_R', 'V3f_R_fo2hi')
+                whole_net.add_connection(exc_0_1_flx, 'V3f_R_fo2hi', 'RG_HC_flx_hi_R')
+
+                whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_R_fo2hi')
+                whole_net.add_connection(exc_0_1_ext, 'V3e_R_fo2hi', 'RG_HC_ext_hi_R')
         
-        whole_net.add_neuron(base_neuron, 'V0d_L_fo2hi') 
-        whole_net.add_neuron(base_neuron, 'V3f_L_fo2hi')
-        whole_net.add_neuron(base_neuron, 'V3e_L_fo2hi')
-        
-        whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_L', 'V0d_L_fo2hi')
-        whole_net.add_connection(inh_6_0, 'V0d_L_fo2hi', 'RG_HC_flx_hi_L')
-
-        whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_L', 'V3f_L_fo2hi')
-        whole_net.add_connection(exc_0_1_flx, 'V3f_L_fo2hi', 'RG_HC_flx_hi_L')
-
-        whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_L', 'V3e_L_fo2hi')
-        whole_net.add_connection(exc_0_1_ext, 'V3e_L_fo2hi', 'RG_HC_ext_hi_L')
-
-
-        #############################################
-        ############# RIGHT LIMBS ###################
-        #############################################
-        whole_net.add_neuron(base_neuron, 'V0d_R_hi2fo')
-        whole_net.add_neuron(base_neuron, 'V3f_R_hi2fo')
-        whole_net.add_neuron(base_neuron, 'V3e_R_hi2fo')
-
-        whole_net.add_connection(exc_2_5, 'RG_HC_flx_hi_R', 'V0d_R_hi2fo')
-        whole_net.add_connection(inh_6_0, 'V0d_R_hi2fo', 'RG_HC_flx_fo_R')
-
-        whole_net.add_connection(exc_1_0, 'RG_HC_flx_hi_R', 'V3e_R_hi2fo')
-        whole_net.add_connection(exc_0_1_flx, 'V3f_R_hi2fo', 'RG_HC_flx_fo_R')
-
-        whole_net.add_connection(exc_0_3, 'RG_HC_ext_hi_R', 'V3e_R_hi2fo')
-        whole_net.add_connection(exc_0_1_ext, 'V3e_R_hi2fo', 'RG_HC_ext_fo_R')
-
-        whole_net.add_neuron(base_neuron, 'V0d_R_fo2hi')
-        whole_net.add_neuron(base_neuron, 'V3f_R_fo2hi')
-        whole_net.add_neuron(base_neuron, 'V3e_R_fo2hi')
-
-        whole_net.add_connection(exc_2_5, 'RG_HC_flx_fo_R', 'V0d_R_fo2hi')
-        whole_net.add_connection(inh_6_0, 'V0d_R_fo2hi', 'RG_HC_flx_hi_R')
-
-        whole_net.add_connection(exc_0_3, 'RG_HC_flx_fo_R', 'V3f_R_fo2hi')
-        whole_net.add_connection(exc_0_1_flx, 'V3f_R_fo2hi', 'RG_HC_flx_hi_R')
-
-        whole_net.add_connection(exc_0_3, 'RG_HC_ext_fo_R', 'V3e_R_fo2hi')
-        whole_net.add_connection(exc_0_1_ext, 'V3e_R_fo2hi', 'RG_HC_ext_hi_R')
 
     '''
     Add spiking network.
@@ -528,7 +717,7 @@ def build_net(neuron_params, dt, fore_limbs):
     spk_net = spike_net(dt = 0.01, fore_limbs=fore_limbs)
     whole_net.add_network(spk_net, suffix="_spk")
 
-    non2spk = NonSpikingSynapse(max_conductance=.12, reversal_potential=20, e_hi=-60, e_lo=-100) # directly proportional to the period
+    non2spk = NonSpikingSynapse(max_conductance=.16, reversal_potential=20, e_hi=-60, e_lo=-100) # directly proportional to the period
     
     whole_net.add_connection(non2spk,'MN_ext_Hip_hi_R','R_hip_ext_muscle_spk')
     whole_net.add_connection(non2spk,'MN_flx_Hip_hi_R','R_hip_flx_muscle_spk')
@@ -555,7 +744,7 @@ def build_net(neuron_params, dt, fore_limbs):
     whole_net.add_connection(non2spk,'MN_ext_Ankle_fo_L','L_wrist_ext_muscle_forelimb_spk')
     whole_net.add_connection(non2spk,'MN_flx_Ankle_fo_L','L_wrist_flx_muscle_forelimb_spk')
     
-    render(whole_net, view=False, save=True, filename='Python/fig_networks/jack_sns.png', img_format='png')
+    render(whole_net, view=False, save=True, filename='Python/fig_networks/leo_sns.png', img_format='png')
 
     mn_labels = whole_net.outputs # TODO: Determine method by which to ehindlimbantly search for output names.
 
@@ -564,7 +753,7 @@ def build_net(neuron_params, dt, fore_limbs):
 
 
 def main():
-    sns_model = build_net(neuron_params, dt, fore_limbs)
+    sns_model = build_net(neuron_params, dt, fore_limbs, hop_step, lateral_step)
     # print(sns_model.num_inputs)
     # print(sns_model.num_outputs)
 

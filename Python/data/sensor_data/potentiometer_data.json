@@ -1,38 +1,38 @@
 {
     "L_hip_joint": [
-        82
+        224
     ],
     "L_knee_joint": [
-        145
+        69
     ],
     "L_ankle_joint": [
-        94
+        69
     ],
     "R_hip_joint": [
-        119
+        156
     ],
     "R_knee_joint": [
-        139
+        121
     ],
     "R_ankle_joint": [
-        110
+        153
     ],
     "L_scapula_joint": [
-        116
+        123
     ],
     "L_shoulder_joint": [
-        232
+        244
     ],
     "L_wrist_joint": [
-        28
+        78
     ],
     "R_scapula_joint": [
-        101
+        155
     ],
     "R_shoulder_joint": [
-        195
+        3
     ],
     "R_wrist_joint": [
-        161
+        97
     ]
 }
